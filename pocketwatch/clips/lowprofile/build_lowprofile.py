@@ -9,7 +9,7 @@ Three printed parts (plus the stock BOOT-hole back plate):
            in front of the glass, a flat chamfered brow on top, a ribbed spine down
            the side that bears on the monitor's side face, and a shoe that rests on
            the clip with a dovetail ridge under it. Canted 15 degrees toward you.
-  CLIP     one flat part per edge-thickness band (S 8-16, M 16-24, L 24-32 mm):
+  CLIP     one flat part per edge-thickness band (XS 4-8 for laptop lids, S 8-16, M 16-24, L 24-32 mm):
            a deck over the monitor top, a 2 mm front lip on the bezel, and a
            flexure leaf down the back whose tip nub presses the monitor. It prints
            lying on its top face, so the leaf bends in the print plane.
@@ -56,7 +56,7 @@ class Mount:
     B: float = 14.0            # shoe / clip saddle width inboard of the corner
     SPINE_GAP: float = 5.0     # monitor side face to the cowl's inboard edge, at the front
     BEAR_Y0: float = 1.0       # spine's bearing band starts this far behind the monitor's front face
-    BEAR_D: float = 5.5        # ... and is this deep (must sit inside the thinnest edge, 8 mm)
+    BEAR_D: float = 2.0        # ... and is this deep (must sit inside the thinnest edge, EDGES[0])
     SPINE_BOT: float = -38.0   # spine bottom (z): the lower it bears, the less side force
     RIB_W: float = 1.2
     RIB_D: float = 0.9
@@ -83,11 +83,13 @@ class Mount:
     BADGE_G: float = 20.0      # badge mass (brief)
     PETG: float = 1.27         # g/cm^3, solid (overestimates the load: conservative)
     CABLE_N: float = 1.0
+    TILT: float = 20.0         # a laptop lid leans back 15-25 deg: reported beside the fore/aft check, not asserted
     STRAIN_MAX: float = 0.02
     SF_MIN: float = 2.0
 
 
-SIZES = {"S": (8.0, 16.0), "M": (16.0, 24.0), "L": (24.0, 32.0)}
+SIZES = {"XS": (4.0, 8.0), "S": (8.0, 16.0), "M": (16.0, 24.0), "L": (24.0, 32.0)}
+EDGES = sorted({t for band in SIZES.values() for t in band})
 CL = math.cos(math.radians(Mount.PHI)); SL = math.sin(math.radians(Mount.PHI))
 
 
@@ -227,7 +229,8 @@ def build_housing(b: Badge, c: Case, m: Mount):
 
     geo = dict(R_BORE=R_BORE, R_REAR=R_REAR, R_OUT=R_OUT, FLOOR=FLOOR, Z_CASE=Z_CASE, bh_p=bh_p,
                groove_r_p=groove_r_p, hdrs=hdrs, sw=sw, post_cyl=post_cyl, z_front=z_front, F=F,
-               pocket=pocket, x_dt=x_dt, tz=tz, boss=boss, bore_xy=bore_xy, y_sbot=y_sbot, boss_tip=boss.bounds()[3])
+               pocket=pocket, x_dt=x_dt, tz=tz, boss=boss, bore_xy=bore_xy, y_sbot=y_sbot, boss_tip=boss.bounds()[3],
+               y_shoe_back=F.pt([(-m.B - xc + SL*Z_CASE)/CL, y_shoe, Z_CASE])[1])
     return feats, case, plate, geo
 
 
@@ -300,7 +303,7 @@ def tip_plan(m: Mount, lf: Leaf, d):
     return (nub + horn).translate([-p0[0], -p0[1]]).rotate(deg).translate([p1[0], p1[1]]), (p0, p1, deg)
 
 
-def build_clip(m: Mount, size, d=0.0, geo=None):
+def build_clip(m: Mount, size, d, geo):
     """One clip in the use frame, its leaf deflected d mm (0 = as printed). Built as three stacked plan bands
     (unions done in 2D, so no two pieces share a face): leaf/nub depth, lip depth, deck."""
     t_lo, t_hi = SIZES[size]
@@ -319,8 +322,8 @@ def build_clip(m: Mount, size, d=0.0, geo=None):
     tall_0, _, _, _ = flex_plan(0.0)
     behind = poly([tuple(lf.R0), tuple(lf.R0 + 200*lf.u), tuple(lf.R0 + 200*lf.u + 200*lf.n), tuple(lf.R0 + 200*lf.n)])
     strip = (rect(x_lip0, -m.B + 0.5, -m.LIP_W, back) - (tall_0 + behind).offset(m.SLOT, Miter)) + \
-        rect(-m.B, x_end, -m.LIP_W, back)
-    lip = rect(x_lip0, x_end, -m.LIP_W, 0.0)
+        rect(-m.B, x_end, -m.LIP_W, max(back, geo["y_shoe_back"] + 1.0))
+    lip = rect(x_lip0, x_end, -m.LIP_W, 0.0) - tall_0.offset(m.SLOT, Miter)
     clip = union([prism(tall_d, -m.REACH, -m.LIP_REACH), prism(tall_d + lip, -m.LIP_REACH, 0.0),
                   prism(tall_d + lip + strip, 0.0, m.DECK_T)])
     r = m.LIP_REACH
@@ -329,10 +332,10 @@ def build_clip(m: Mount, size, d=0.0, geo=None):
     lead = along_x(poly([(yr - 1.0, -m.REACH - 0.01), (yr + 2.0, -m.REACH - 0.01), (yr - 1.0, -m.REACH + 3.0)]))
     lead ^= prism(rect(lf.Pt[0] - 0.5, lf.Pt[0] + m.NUB_W + 0.5, -500, 500), -100, 100)
     clip -= lead.translate([-p0[0], -p0[1], 0]).rotate([0, 0, deg]).translate([p1[0], p1[1], 0])  # nub lead-in
-    if geo is not None:     # dovetail groove: the housing's ridge, grown by DT_FIT, open to the front, closed at the back
-        groove = along_y(geo["tz"].offset(m.DT_FIT, Miter), -60, 300)
-        groove ^= geo["F"].use(box(-400, 400, -400, 400, geo["z_front"] - 80, geo["Z_CASE"] - RIDGE_BACK + m.DT_FIT))
-        clip -= groove
+    # dovetail groove: the housing's ridge, grown by DT_FIT, open to the front, closed at the back
+    groove = along_y(geo["tz"].offset(m.DT_FIT, Miter), -60, 300)
+    groove ^= geo["F"].use(box(-400, 400, -400, 400, geo["z_front"] - 80, geo["Z_CASE"] - RIDGE_BACK + m.DT_FIT))
+    clip -= groove
     clip = clip.simplify(1e-4)       # stacked bands leave sliver triangles that trimesh's vertex merge would pinch
     far = box(-500, -m.B - 6, -500, 500, -500, 500)        # moving parts, away from the root
     flex = clip ^ (prism(tall_d, -50, 50) ^ far)
@@ -423,10 +426,10 @@ def run_mount_checks(b, c, m, case, plate_h, geo):
     sb = bbox(sl)
     area = sl.volume()/0.05
     check(area > 40, "spine bears on the side face (x = 0) over an area", f"{area:.0f} mm^2, z {sb[0,2]:.1f}..{sb[1,2]:.1f}")
-    check(sb[0, 1] >= 0.5 and sb[1, 1] <= SIZES['S'][0] - 0.5, "bearing band lies on the thinnest (8 mm) edge",
+    check(sb[0, 1] >= 0.5 and sb[1, 1] <= EDGES[0] - 0.5, f"bearing band lies on the thinnest ({EDGES[0]:.0f} mm) edge",
           f"y {sb[0,1]:.1f}..{sb[1,1]:.1f}")
     res["z_bear"] = sb[0, 2]
-    for T in (8.0, 16.0, 24.0, 32.0):
+    for T in EDGES:
         v = (H ^ monitor(T)).volume()
         check(v < 1e-3, f"housing clear of a {T:.0f} mm monitor", f"{v:.4f} mm^3")
     scr = screen_zone(m)
@@ -438,9 +441,11 @@ def run_mount_checks(b, c, m, case, plate_h, geo):
     print("\n9. Clip bands: flexure strain, clamp force, clearances, housing fit (per size, thin / mid / thick edge)")
     res["N"] = {}
     for size, (t_lo, t_hi) in SIZES.items():
-        _, lf = build_clip(m, size, 0.0, geo)
+        printed, lf = build_clip(m, size, 0.0, geo)
         print(f"  {size}: {t_lo:.0f}-{t_hi:.0f} mm  leaf {m.LEAF_T} x {m.DECK_T + m.REACH:.1f} x L {m.LEAF_L}, "
               f"angle {math.degrees(lf.alpha):.1f} deg, k {lf.k():.2f} N/mm")
+        g0 = printed["flex"].min_gap(printed["fixed"], 3.0)
+        check(g0 >= 0.4, f"{size} as printed: leaf and nub stand free of the deck and lip", f"slot {g0:.2f}")
         for T in (t_lo, (t_lo + t_hi)/2, t_hi):
             d = solve_deflection(m, lf, T)
             parts, _ = build_clip(m, size, d, geo)
@@ -461,57 +466,65 @@ def run_mount_checks(b, c, m, case, plate_h, geo):
         check(lf.strain(d_open/math.cos(lf.alpha)) < m.STRAIN_MAX, f"{size} opened 0.5 past its band: strain < 2%",
               f"{100*lf.strain(d_open/math.cos(lf.alpha)):.2f}%  (PETG yields ~4%)")
 
-    print("\n10. Dovetail: locks up / sideways, slides off forward, stops at the back")
-    parts, lf = build_clip(m, "M", solve_deflection(m, Leaf(m, *SIZES["M"]), 20.0), geo)
-    C = parts["all"]
-    for nm, dv, want in (("lifted 0.5", [0, 0, 0.5], True), ("pushed outboard 0.5", [0.5, 0, 0], True),
-                         ("pulled inboard 0.5", [-0.5, 0, 0], True), ("pushed back 0.3", [0, 0.3, 0], True),
-                         ("slid forward 45 (off)", [0, -45, 0], False)):
-        v = (H.translate(dv) ^ C).volume()
-        check((v > 0.5) == want, f"housing {nm}: {'blocked' if want else 'free'}", f"{v:.2f} mm^3 overlap")
-    worst = max(((H.translate([0, -s, 0]) ^ (C + monitor(20.0))).volume(), s) for s in np.arange(0.0, 45.0, 3.0))
-    check(worst[0] < 1e-2, "housing slides on along y without touching the monitor or clip", f"max {worst[0]:.3f} mm^3 at {worst[1]:.0f}")
+    print("\n10. Dovetail: locks up / sideways, slides off forward, stops at the back (per size, mid edge)")
     xd = geo["x_dt"]
     foot = (H ^ box(-m.B, m.CLIP_END, -100, 100, m.DECK_T, m.DECK_T + 0.3)) - box(xd - m.DT_N/2 - 0.6, xd + m.DT_N/2 + 0.6, -100, 100, 0, 10)
-    under = foot.translate([0, 0, -0.3]) - C
-    check(under.volume() < 0.3*1.0, "shoe sits on the clip deck (beside the groove mouth, inboard of the clip end)",
-          f"{foot.volume()/0.3:.0f} mm^2 of shoe, {under.volume()/0.3:.2f} mm^2 unsupported")
+    clips = {}
+    for size, (t_lo, t_hi) in SIZES.items():
+        T = (t_lo + t_hi)/2
+        parts, _ = build_clip(m, size, solve_deflection(m, Leaf(m, t_lo, t_hi), T), geo)
+        C = clips[size] = parts["all"]
+        for nm, dv, want in (("lifted 0.5", [0, 0, 0.5], True), ("pushed outboard 0.5", [0.5, 0, 0], True),
+                             ("pulled inboard 0.5", [-0.5, 0, 0], True), ("pushed back 0.3", [0, 0.3, 0], True),
+                             ("slid forward 45 (off)", [0, -45, 0], False)):
+            v = (H.translate(dv) ^ C).volume()
+            check((v > 0.5) == want, f"{size} on {T:.0f}, housing {nm}: {'blocked' if want else 'free'}", f"{v:.2f} mm^3 overlap")
+        worst = max(((H.translate([0, -s, 0]) ^ (C + monitor(T))).volume(), s) for s in np.arange(0.0, 45.0, 3.0))
+        check(worst[0] < 1e-2, f"{size} on {T:.0f}, housing slides on along y without touching the monitor or clip",
+              f"max {worst[0]:.3f} mm^3 at {worst[1]:.0f}")
+        under = foot.translate([0, 0, -0.3]) - C
+        check(under.volume() < 0.3*1.0, f"{size} on {T:.0f}, shoe sits on the clip deck (beside the groove mouth, inboard of the clip end)",
+              f"{foot.volume()/0.3:.0f} mm^2 of shoe, {under.volume()/0.3:.2f} mm^2 unsupported")
 
     print("\n11. Plug path and BOOT access")
     for nm, s in (("plug shell", shell), ("plug body", pbody), ("cable", cable)):
-        v = sum((s ^ x).volume() for x in (C, monitor(32.0), monitor(8.0))) + (0 if nm == "plug shell" else (s ^ H).volume())
+        v = sum((s ^ x).volume() for x in (*clips.values(), monitor(EDGES[-1]), monitor(EDGES[0]))) + (0 if nm == "plug shell" else (s ^ H).volume())
         check(v < 1e-3, f"{nm} clear of housing, clip and monitor", f"{v:.4f} mm^3")
     v = (shell ^ H).volume()
     check(v < 0.05, "plug shell enters the slot (only the slot wall at the shell's corners)", f"{v:.4f} mm^3")
-    v = sum((pin ^ x).volume() for x in (C, monitor(32.0), H, P))
+    v = sum((pin ^ x).volume() for x in (*clips.values(), monitor(EDGES[-1]), H, P))
     check(v < 1e-3, "2 mm pin from 40 mm behind reaches BOOT past housing, plate, clip, monitor", f"{v:.4f} mm^3")
     out = F.use(prism(geo["pocket"].offset(0.2, Round), geo["Z_CASE"] + 0.01, geo["Z_CASE"] + 40))
-    v = sum((out ^ x).volume() for x in (C, monitor(32.0), H))
+    v = sum((out ^ x).volume() for x in (*clips.values(), monitor(EDGES[-1]), H))
     check(v < 1e-3, "back plate pulls straight out (nothing behind it)", f"{v:.4f} mm^3")
 
     print("\n12. It stays put: weight + 1 N cable, friction safety factor (felt pads)")
     mh, cgh = mass_props(H + P, m.PETG)
-    mc, cgc = mass_props(C, m.PETG)
     badge_cg = F.pt([0, 0, 2.5])
     W = (mh + m.BADGE_G)*9.81e-3
     xg = (mh*cgh[0] + m.BADGE_G*badge_cg[0])/(mh + m.BADGE_G)
     pb = bbox(pbody)
-    xp, yp = (pb[0, 0] + pb[1, 0])/2, (pb[0, 1] + pb[1, 1])/2
+    xp, yp, zp = (pb[0] + pb[1])/2
     M = W*xg + m.CABLE_N*xp
     lever = -res["z_bear"]
     Nside = M/lever
     Nmin = min(res["N"].values())
     cap = 2*m.MU*Nmin
     sf = cap/Nside
-    print(f"  housing + plate {mh:.1f} g (solid), badge {m.BADGE_G:.0f} g, clip {mc:.1f} g; gauge CG x {xg:.1f}, plug x {xp:.1f}")
+    print(f"  housing + plate {mh:.1f} g (solid), badge {m.BADGE_G:.0f} g; gauge CG x {xg:.1f}, plug x {xp:.1f}")
     print(f"  moment about the corner {M:.1f} N mm -> spine side force {Nside:.2f} N at {lever:.1f} mm down")
     check(sf >= m.SF_MIN, f"friction 2 x mu {m.MU} x clamp {Nmin:.2f} N (weakest band end) vs side force",
           f"SF {sf:.2f} (TPU mu {m.MU_TPU}: {2*m.MU_TPU*Nmin/Nside:.2f})")
-    ycg = ((mh*cgh[1] + m.BADGE_G*badge_cg[1]) + mc*cgc[1])/(mh + m.BADGE_G + mc)
-    check(0.5 < ycg < SIZES["S"][0] - 0.5 and 0.5 < yp < SIZES["S"][0] - 0.5,
-          "weight and cable land over the monitor top (no tipping fore/aft)", f"CG y {ycg:.1f}, plug y {yp:.1f}, edge 0..8")
+    tilt = math.tan(math.radians(m.TILT))
+    for size, (t_lo, t_hi) in SIZES.items():
+        parts, _ = build_clip(m, size, solve_deflection(m, Leaf(m, t_lo, t_hi), t_lo), geo)
+        mc, cgc = mass_props(parts["all"], m.PETG)
+        cg = (mh*cgh + m.BADGE_G*badge_cg + mc*cgc)/(mh + m.BADGE_G + mc)
+        check(0.5 < cg[1] < t_lo - 0.5 and 0.5 < yp < t_lo - 0.5, f"{size} on {t_lo:.0f}: weight and cable land over the monitor top (no tipping fore/aft)",
+              f"clip {mc:.1f} g, CG y {cg[1]:.1f}, plug y {yp:.1f}, edge 0..{t_lo:.0f}; "
+              f"leaning back {m.TILT:.0f} deg: CG y {cg[1] + cg[2]*tilt:.1f}, plug y {yp + zp*tilt:.1f}")
     check(True, "vertical load: deck on the monitor top, a seat, not friction", f"{W + m.CABLE_N:.2f} N")
-    res.update(mh=mh, mc=mc, Nside=Nside, sf=sf, Nmin=Nmin)
+    res.update(mh=mh, Nside=Nside, sf=sf, Nmin=Nmin)
     return res
 
 
@@ -576,6 +589,8 @@ def renders(b, c, m, case, plate_h, geo):
            title="From your seat: gauge canted 15 deg toward you, 2 mm lip on the bezel, screen untouched")
     render(scene("M", 20.0) + plug, OUT + "03-quarter-20mm.png", elev=24, azim=-52, zoom=1.3,
            title="M clip on a 20 mm edge: deck on top, spine on the side face, leaf down the back")
+    render(scene("XS", 5.0) + plug, OUT + "09-laptop-xs.png", elev=24, azim=-52, zoom=1.3,
+           title="XS clip on a 5 mm laptop lid: the same housing; the deck runs on behind the lid to carry the shoe")
 
     # side section through the dovetail (yz plane), M clip on 20 mm
     x = geo["x_dt"]
@@ -629,7 +644,7 @@ def renders(b, c, m, case, plate_h, geo):
     frame = box(0, 256, 0, 256, -0.6, -0.01) - box(2, 254, 2, 254, -1, 1)
     lay.append((R(frame, 4.0), (0.55, 0.55, 0.55)))
     render(lay, OUT + "08-print-layout.png", elev=48, azim=-62, zoom=1.0,
-           title="Print layout on the 256 mm bed: housing face down, plate flat, clips S/M/L top-down. No supports.")
+           title=f"Print layout on the 256 mm bed: housing face down, plate flat, clips {'/'.join(SIZES)} top-down. No supports.")
 
 
 def to_print_housing(case, geo):

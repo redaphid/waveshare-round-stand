@@ -313,6 +313,7 @@ renders = ["pocketwatch/clips/lowprofile/renders/01-hero.png"]
 parts = [
   { file = "pocketwatch/clips/lowprofile/Lowprofile - housing.stl", what = "Housing.", status = "unprinted", print = "face down" },
   { file = "pocketwatch/clips/lowprofile/Lowprofile - back plate (BOOT hole).stl", what = "Back plate with a hole onto BOOT.", status = "unprinted", print = "flat back down" },
+  { file = "pocketwatch/clips/lowprofile/Lowprofile - clip XS (4-8 mm edge).stl", what = "Clip for a 4 to 8 mm laptop lid.", status = "unprinted", print = "top face down" },
   { file = "pocketwatch/clips/lowprofile/Lowprofile - clip S (8-16 mm edge).stl", what = "Clip for an 8 to 16 mm monitor edge.", status = "unprinted", print = "top face down" },
   { file = "pocketwatch/clips/lowprofile/Lowprofile - clip M (16-24 mm edge).stl", what = "Clip for a 16 to 24 mm edge.", status = "unprinted", print = "top face down" },
   { file = "pocketwatch/clips/lowprofile/Lowprofile - clip L (24-32 mm edge).stl", what = "Clip for a 24 to 32 mm edge.", status = "unprinted", print = "top face down" },

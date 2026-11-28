@@ -240,6 +240,35 @@ rides 1.15 up and about 1.07 of the picture's top hides behind the bar (the
 round window already hid ~0.2). Pendant and kids case; the battery pendant's
 top is closed by its hood, so it keeps the round window.
 
+## Lowprofile clip
+
+**XS clip for laptop lids; the spine bears 2 mm deep** (2026-11-28). A
+colleague wants the badge on a 14" MacBook Pro lid, about 5 mm thick (not
+measured); every band started at 8 mm. `SIZES` gains XS (4-8 mm), and every
+check that hardcoded 8 or 32 mm now reads `EDGES`, derived from `SIZES`.
+Three geometry changes, each forced by a check:
+
+- `BEAR_D` 5.5 → 2.0. The spine's bearing band must sit inside the thinnest
+  edge; it now spans y 1.0-3.3, 73 mm² (was 215). It is shared, so the
+  housing changes for every band.
+- The clip's saddle runs 1 mm past the shoe's back corner. The XS deck
+  stopped at y 16.4 and the shoe runs to 20.1: the dovetail had no back stop
+  and 14 mm² of shoe sat in the air.
+- The lip is notched around the leaf at rest. The XS nub rests at y −1,
+  inside the lip, and would print fused to it. A new as-printed check asserts
+  the 0.6 slot. S, M and L clips are unchanged.
+
+The fore/aft check had weighed the M clip on the S band's 8 mm edge. Each
+band now weighs its own clip on its thinnest edge (XS on 4 mm: CG y 3.4 in
+0.5-3.5, plug 2.3), and the dovetail checks run on every clip. **Open:** a
+lid leans back 15-25°. That moves the weight line 3.5-6.1 mm forward and the
+cable line 14-25 mm forward (XS at 20°: 1.4 and 17 mm in front of the lid).
+The upright check cannot pass that and no housing position fixes the cable
+line, so the script reports it (`Mount.TILT`) and does not assert it; the
+clamp holds it, unchecked. Rejected: moving the housing forward for upright
+margin (worse once the lid leans back); `DELTA0` 3.4 to keep the nub out of
+the lip (XS clamp 2.5 N, friction SF 1.47 < 2).
+
 ## Not done / rejected
 
 - **Headless slicing.** ElegooSlicer CLI: `type`/`from` fields and `inherits`
