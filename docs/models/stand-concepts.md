@@ -18,7 +18,7 @@ The hoop in the picture was later printed and became the
 | Scissor | crossing legs that fold flat behind the case | [`build_scissor.py`](../../pocketwatch/stands/scissor/build_scissor.py): `LEAN`, `A_FRONT`, `B_REAR`, `ARM_T` |
 | Side pod | a gauge pod on a pillar, clamped to a monitor's side | [`build_sidepod.py`](../../pocketwatch/clips/sidepod/build_sidepod.py): `CANT`, `HOOD_D0`, `LIP` |
 | Stalk | a gauge cup on a stalk, left or right monitor edge | [`build_stalk.py`](../../pocketwatch/clips/stalk/build_stalk.py): `R_C`, `CUP_WALL`, `DEPTH` |
-| Low-profile | a thin housing on a flexure clip, three edge sizes | [`build_lowprofile.py`](../../pocketwatch/clips/lowprofile/build_lowprofile.py): `Mount`, `SIZES` |
+| Low-profile | a thin housing on a flexure clip, four edge sizes (XS for laptop lids) | [`build_lowprofile.py`](../../pocketwatch/clips/lowprofile/build_lowprofile.py): `Mount`, `SIZES` |
 | Braun style | grey body, orange ring; stand or clip | [`build_braun.py`](../../pocketwatch/styles/braun/build_braun.py): `FACE`, `DEPTH`, `WELL_CLR` |
 | TE style | slab body, orange accents; stand or clip | [`build_te.py`](../../pocketwatch/styles/te/build_te.py): `HW`, `FIT`, `COVER_T` |
 
