@@ -9,7 +9,7 @@ Three printed parts (plus the stock BOOT-hole back plate):
            in front of the glass, a flat chamfered brow on top, a ribbed spine down
            the side that bears on the monitor's side face, and a shoe that rests on
            the clip with a dovetail ridge under it. Canted 15 degrees toward you.
-  CLIP     one flat part per edge-thickness band (S 8-16, M 16-24, L 24-32 mm):
+  CLIP     one flat part per edge-thickness band (XS 4-8 for laptop lids, S 8-16, M 16-24, L 24-32 mm):
            a deck over the monitor top, a 2 mm front lip on the bezel, and a
            flexure leaf down the back whose tip nub presses the monitor. It prints
            lying on its top face, so the leaf bends in the print plane.
@@ -56,7 +56,7 @@ class Mount:
     B: float = 14.0            # shoe / clip saddle width inboard of the corner
     SPINE_GAP: float = 5.0     # monitor side face to the cowl's inboard edge, at the front
     BEAR_Y0: float = 1.0       # spine's bearing band starts this far behind the monitor's front face
-    BEAR_D: float = 5.5        # ... and is this deep (must sit inside the thinnest edge, EDGES[0])
+    BEAR_D: float = 2.0        # ... and is this deep (must sit inside the thinnest edge, EDGES[0])
     SPINE_BOT: float = -38.0   # spine bottom (z): the lower it bears, the less side force
     RIB_W: float = 1.2
     RIB_D: float = 0.9
@@ -88,7 +88,7 @@ class Mount:
     SF_MIN: float = 2.0
 
 
-SIZES = {"S": (8.0, 16.0), "M": (16.0, 24.0), "L": (24.0, 32.0)}
+SIZES = {"XS": (4.0, 8.0), "S": (8.0, 16.0), "M": (16.0, 24.0), "L": (24.0, 32.0)}
 EDGES = sorted({t for band in SIZES.values() for t in band})
 CL = math.cos(math.radians(Mount.PHI)); SL = math.sin(math.radians(Mount.PHI))
 
@@ -229,7 +229,8 @@ def build_housing(b: Badge, c: Case, m: Mount):
 
     geo = dict(R_BORE=R_BORE, R_REAR=R_REAR, R_OUT=R_OUT, FLOOR=FLOOR, Z_CASE=Z_CASE, bh_p=bh_p,
                groove_r_p=groove_r_p, hdrs=hdrs, sw=sw, post_cyl=post_cyl, z_front=z_front, F=F,
-               pocket=pocket, x_dt=x_dt, tz=tz, boss=boss, bore_xy=bore_xy, y_sbot=y_sbot, boss_tip=boss.bounds()[3])
+               pocket=pocket, x_dt=x_dt, tz=tz, boss=boss, bore_xy=bore_xy, y_sbot=y_sbot, boss_tip=boss.bounds()[3],
+               y_shoe_back=F.pt([(-m.B - xc + SL*Z_CASE)/CL, y_shoe, Z_CASE])[1])
     return feats, case, plate, geo
 
 
@@ -302,7 +303,7 @@ def tip_plan(m: Mount, lf: Leaf, d):
     return (nub + horn).translate([-p0[0], -p0[1]]).rotate(deg).translate([p1[0], p1[1]]), (p0, p1, deg)
 
 
-def build_clip(m: Mount, size, d=0.0, geo=None):
+def build_clip(m: Mount, size, d, geo):
     """One clip in the use frame, its leaf deflected d mm (0 = as printed). Built as three stacked plan bands
     (unions done in 2D, so no two pieces share a face): leaf/nub depth, lip depth, deck."""
     t_lo, t_hi = SIZES[size]
@@ -321,8 +322,8 @@ def build_clip(m: Mount, size, d=0.0, geo=None):
     tall_0, _, _, _ = flex_plan(0.0)
     behind = poly([tuple(lf.R0), tuple(lf.R0 + 200*lf.u), tuple(lf.R0 + 200*lf.u + 200*lf.n), tuple(lf.R0 + 200*lf.n)])
     strip = (rect(x_lip0, -m.B + 0.5, -m.LIP_W, back) - (tall_0 + behind).offset(m.SLOT, Miter)) + \
-        rect(-m.B, x_end, -m.LIP_W, back)
-    lip = rect(x_lip0, x_end, -m.LIP_W, 0.0)
+        rect(-m.B, x_end, -m.LIP_W, max(back, geo["y_shoe_back"] + 1.0))
+    lip = rect(x_lip0, x_end, -m.LIP_W, 0.0) - tall_0.offset(m.SLOT, Miter)
     clip = union([prism(tall_d, -m.REACH, -m.LIP_REACH), prism(tall_d + lip, -m.LIP_REACH, 0.0),
                   prism(tall_d + lip + strip, 0.0, m.DECK_T)])
     r = m.LIP_REACH
@@ -331,10 +332,10 @@ def build_clip(m: Mount, size, d=0.0, geo=None):
     lead = along_x(poly([(yr - 1.0, -m.REACH - 0.01), (yr + 2.0, -m.REACH - 0.01), (yr - 1.0, -m.REACH + 3.0)]))
     lead ^= prism(rect(lf.Pt[0] - 0.5, lf.Pt[0] + m.NUB_W + 0.5, -500, 500), -100, 100)
     clip -= lead.translate([-p0[0], -p0[1], 0]).rotate([0, 0, deg]).translate([p1[0], p1[1], 0])  # nub lead-in
-    if geo is not None:     # dovetail groove: the housing's ridge, grown by DT_FIT, open to the front, closed at the back
-        groove = along_y(geo["tz"].offset(m.DT_FIT, Miter), -60, 300)
-        groove ^= geo["F"].use(box(-400, 400, -400, 400, geo["z_front"] - 80, geo["Z_CASE"] - RIDGE_BACK + m.DT_FIT))
-        clip -= groove
+    # dovetail groove: the housing's ridge, grown by DT_FIT, open to the front, closed at the back
+    groove = along_y(geo["tz"].offset(m.DT_FIT, Miter), -60, 300)
+    groove ^= geo["F"].use(box(-400, 400, -400, 400, geo["z_front"] - 80, geo["Z_CASE"] - RIDGE_BACK + m.DT_FIT))
+    clip -= groove
     clip = clip.simplify(1e-4)       # stacked bands leave sliver triangles that trimesh's vertex merge would pinch
     far = box(-500, -m.B - 6, -500, 500, -500, 500)        # moving parts, away from the root
     flex = clip ^ (prism(tall_d, -50, 50) ^ far)
@@ -588,6 +589,8 @@ def renders(b, c, m, case, plate_h, geo):
            title="From your seat: gauge canted 15 deg toward you, 2 mm lip on the bezel, screen untouched")
     render(scene("M", 20.0) + plug, OUT + "03-quarter-20mm.png", elev=24, azim=-52, zoom=1.3,
            title="M clip on a 20 mm edge: deck on top, spine on the side face, leaf down the back")
+    render(scene("XS", 5.0) + plug, OUT + "09-laptop-xs.png", elev=24, azim=-52, zoom=1.3,
+           title="XS clip on a 5 mm laptop lid: the same housing; the deck runs on behind the lid to carry the shoe")
 
     # side section through the dovetail (yz plane), M clip on 20 mm
     x = geo["x_dt"]
@@ -641,7 +644,7 @@ def renders(b, c, m, case, plate_h, geo):
     frame = box(0, 256, 0, 256, -0.6, -0.01) - box(2, 254, 2, 254, -1, 1)
     lay.append((R(frame, 4.0), (0.55, 0.55, 0.55)))
     render(lay, OUT + "08-print-layout.png", elev=48, azim=-62, zoom=1.0,
-           title="Print layout on the 256 mm bed: housing face down, plate flat, clips S/M/L top-down. No supports.")
+           title=f"Print layout on the 256 mm bed: housing face down, plate flat, clips {'/'.join(SIZES)} top-down. No supports.")
 
 
 def to_print_housing(case, geo):
