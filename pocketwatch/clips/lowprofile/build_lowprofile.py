@@ -56,7 +56,7 @@ class Mount:
     B: float = 14.0            # shoe / clip saddle width inboard of the corner
     SPINE_GAP: float = 5.0     # monitor side face to the cowl's inboard edge, at the front
     BEAR_Y0: float = 1.0       # spine's bearing band starts this far behind the monitor's front face
-    BEAR_D: float = 5.5        # ... and is this deep (must sit inside the thinnest edge, 8 mm)
+    BEAR_D: float = 5.5        # ... and is this deep (must sit inside the thinnest edge, EDGES[0])
     SPINE_BOT: float = -38.0   # spine bottom (z): the lower it bears, the less side force
     RIB_W: float = 1.2
     RIB_D: float = 0.9
@@ -88,6 +88,7 @@ class Mount:
 
 
 SIZES = {"S": (8.0, 16.0), "M": (16.0, 24.0), "L": (24.0, 32.0)}
+EDGES = sorted({t for band in SIZES.values() for t in band})
 CL = math.cos(math.radians(Mount.PHI)); SL = math.sin(math.radians(Mount.PHI))
 
 
@@ -423,10 +424,10 @@ def run_mount_checks(b, c, m, case, plate_h, geo):
     sb = bbox(sl)
     area = sl.volume()/0.05
     check(area > 40, "spine bears on the side face (x = 0) over an area", f"{area:.0f} mm^2, z {sb[0,2]:.1f}..{sb[1,2]:.1f}")
-    check(sb[0, 1] >= 0.5 and sb[1, 1] <= SIZES['S'][0] - 0.5, "bearing band lies on the thinnest (8 mm) edge",
+    check(sb[0, 1] >= 0.5 and sb[1, 1] <= EDGES[0] - 0.5, f"bearing band lies on the thinnest ({EDGES[0]:.0f} mm) edge",
           f"y {sb[0,1]:.1f}..{sb[1,1]:.1f}")
     res["z_bear"] = sb[0, 2]
-    for T in (8.0, 16.0, 24.0, 32.0):
+    for T in EDGES:
         v = (H ^ monitor(T)).volume()
         check(v < 1e-3, f"housing clear of a {T:.0f} mm monitor", f"{v:.4f} mm^3")
     scr = screen_zone(m)
@@ -479,14 +480,14 @@ def run_mount_checks(b, c, m, case, plate_h, geo):
 
     print("\n11. Plug path and BOOT access")
     for nm, s in (("plug shell", shell), ("plug body", pbody), ("cable", cable)):
-        v = sum((s ^ x).volume() for x in (C, monitor(32.0), monitor(8.0))) + (0 if nm == "plug shell" else (s ^ H).volume())
+        v = sum((s ^ x).volume() for x in (C, monitor(EDGES[-1]), monitor(EDGES[0]))) + (0 if nm == "plug shell" else (s ^ H).volume())
         check(v < 1e-3, f"{nm} clear of housing, clip and monitor", f"{v:.4f} mm^3")
     v = (shell ^ H).volume()
     check(v < 0.05, "plug shell enters the slot (only the slot wall at the shell's corners)", f"{v:.4f} mm^3")
-    v = sum((pin ^ x).volume() for x in (C, monitor(32.0), H, P))
+    v = sum((pin ^ x).volume() for x in (C, monitor(EDGES[-1]), H, P))
     check(v < 1e-3, "2 mm pin from 40 mm behind reaches BOOT past housing, plate, clip, monitor", f"{v:.4f} mm^3")
     out = F.use(prism(geo["pocket"].offset(0.2, Round), geo["Z_CASE"] + 0.01, geo["Z_CASE"] + 40))
-    v = sum((out ^ x).volume() for x in (C, monitor(32.0), H))
+    v = sum((out ^ x).volume() for x in (C, monitor(EDGES[-1]), H))
     check(v < 1e-3, "back plate pulls straight out (nothing behind it)", f"{v:.4f} mm^3")
 
     print("\n12. It stays put: weight + 1 N cable, friction safety factor (felt pads)")
@@ -508,8 +509,8 @@ def run_mount_checks(b, c, m, case, plate_h, geo):
     check(sf >= m.SF_MIN, f"friction 2 x mu {m.MU} x clamp {Nmin:.2f} N (weakest band end) vs side force",
           f"SF {sf:.2f} (TPU mu {m.MU_TPU}: {2*m.MU_TPU*Nmin/Nside:.2f})")
     ycg = ((mh*cgh[1] + m.BADGE_G*badge_cg[1]) + mc*cgc[1])/(mh + m.BADGE_G + mc)
-    check(0.5 < ycg < SIZES["S"][0] - 0.5 and 0.5 < yp < SIZES["S"][0] - 0.5,
-          "weight and cable land over the monitor top (no tipping fore/aft)", f"CG y {ycg:.1f}, plug y {yp:.1f}, edge 0..8")
+    check(0.5 < ycg < EDGES[0] - 0.5 and 0.5 < yp < EDGES[0] - 0.5, "weight and cable land over the monitor top (no tipping fore/aft)",
+          f"CG y {ycg:.1f}, plug y {yp:.1f}, edge 0..{EDGES[0]:.0f}")
     check(True, "vertical load: deck on the monitor top, a seat, not friction", f"{W + m.CABLE_N:.2f} N")
     res.update(mh=mh, mc=mc, Nside=Nside, sf=sf, Nmin=Nmin)
     return res
