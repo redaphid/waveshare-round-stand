@@ -193,7 +193,7 @@ def main():
     o.append(text(*tb(gc[0] - 20, -16), f"spine bears on the side face\n(y {sb[0, 1]:.1f}..{sb[1, 1]:.1f});"
                                          f" face turned {-m.PHI:g}° to you", 14, f"ms-{D}-d"))
     o.append(text(fx + 30, fy + 800, "Purple = flexure leaf, nub and 45° horn (the moving part); dashed = as printed. Grey = deck, front\n"
-                  f"lip (on the bezel), root. One clip per 8 mm band: S 8-16, M 16-24, L 24-32. Strain under {100*m.STRAIN_MAX:g} %\n"
+                  f"lip (on the bezel), root. One clip per band: {', '.join(f'{k} {lo:.0f}-{hi:.0f}' for k, (lo, hi) in L.SIZES.items())}. Strain under {100*m.STRAIN_MAX:g} %\n"
                   "(PETG yields ~4 %). Housing cut at the same height (blue).", 14, f"ms-{D}-d"))
     ops.extend(o)
 
@@ -215,7 +215,7 @@ def main():
     o += dim(tb(xr, 0), tb(xr, m.DECK_T), f"deck {m.DECK_T:g}", S, (-72, -9))
     o += dim(tb(xr, m.DECK_T), tb(xr, m.DECK_T + m.BROW_T), f"shoe {m.BROW_T:g}", S, (-72, -12))
     o += dim(tb(-3, 0), tb(-3, sb[0, 2]), f"spine bears on the\nside face, top to {-sb[0, 2]:.0f} down", S, (-205, -18))
-    o.append(text(*tb(-80, -30), f"monitor (any edge {L.SIZES['S'][0]:.0f}-{L.SIZES['L'][1]:.0f})", 15, S))
+    o.append(text(*tb(-80, -30), f"monitor (any edge {L.EDGES[0]:.0f}-{L.EDGES[-1]:.0f})", 15, S))
     o.append(text(fx + 30, fy + 800, "The pod slides on from the front: the ridge under the shoe runs in the deck's groove to a stop\n"
                   f"{L.RIDGE_BACK:g} mm short of the back. Lift, sideways or back: blocked. Weight sits on the deck; the spine takes\n"
                   "the side force, so the clamp only stops it walking.", 14, S))
